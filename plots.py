@@ -51,16 +51,32 @@ def plot_frequency_domain(stem, env, window_s=60):
     raw_qui = A.read_clean_window(stem, t_qui, t_qui + window_s)
     print(f"active window: {len(raw_act):,} samples  |  quiet window: {len(raw_qui):,} samples")
 
-    # PSD grid: one row per axis, active on the left, quiet on the right
-    fig, axes = plt.subplots(3, 2, figsize=(14, 9), sharey="row", sharex=True)
-    for row, ax_name in enumerate(A.AXES):
+    # PSD grid: one row per axis, active on the left, quiet on the right.
+    # Compute all PSDs first so each row can be given identical y-axis limits,
+    # making the active vs. quiet comparison directly readable.
+    psds = {}
+    for ax_name in A.AXES:
         col = f"accel_{ax_name}"
-        for raw, panel, title in [(raw_act, axes[row, 0], "Active"),
-                                   (raw_qui, axes[row, 1], "Quiet")]:
+        for label, raw in [("Active", raw_act), ("Quiet", raw_qui)]:
             x = raw[col].to_numpy()
             f, p = signal.welch(x - x.mean(), fs=FS, nperseg=min(8192, len(x)))
+            psds[(ax_name, label)] = (f, p)
+
+    # Global y-axis limits across all axes and both windows so every panel is
+    # directly comparable.
+    all_p_global = np.concatenate([p for (f, p) in psds.values()])
+    pos_global = all_p_global[all_p_global > 0]
+    ymin_g = pos_global.min() * 0.1 if len(pos_global) else 1e-9
+    ymax_g = all_p_global.max() * 5
+
+    fig, axes = plt.subplots(3, 2, figsize=(14, 9), sharex=True)
+    for row, ax_name in enumerate(A.AXES):
+        for col_idx, label in enumerate(("Active", "Quiet")):
+            panel = axes[row, col_idx]
+            f, p = psds[(ax_name, label)]
             panel.semilogy(f, p, lw=0.8, color=AXIS_COLOR[ax_name])
-            panel.set_title(f"{col} — {title}")
+            panel.set_ylim(ymin_g, ymax_g)
+            panel.set_title(f"accel_{ax_name} — {label}")
             panel.set_ylabel("PSD ((m/s²)²/Hz)")
             panel.grid(alpha=0.3, which="both")
     for axp in axes[-1]:

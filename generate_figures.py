@@ -1,22 +1,22 @@
 """Generate all figures for the write-up and save them to figures/.
 
-Run with:  uv run python generate_figures.py (Need to run the notebook first)
+Run with:  uv run python generate_figures.py
+The script uses the non-interactive Agg backend so no GUI window appears.
 Expect ~2-4 minutes total (PSD and event waveforms require reading 800 Hz data).
 """
 import matplotlib
-matplotlib.use("Agg") 
+matplotlib.use("Agg")  # must be set before importing pyplot
 
 from pathlib import Path
 import matplotlib.pyplot as plt
 
-import analysis as A
-import plots as P
 # ---------------------------------------------------------------------------
 # Redirect plt.show() to save figures to disk with descriptive names
 # ---------------------------------------------------------------------------
 FIGURES_DIR = Path("figures")
 FIGURES_DIR.mkdir(exist_ok=True)
 
+# names assigned in call order — must match the order the plot functions fire
 _NAMES = [
     "fig01_time_domain",
     "fig02_psd",
@@ -44,7 +44,8 @@ plt.show = _savefig
 # ---------------------------------------------------------------------------
 # Import analysis / plot modules after patching plt.show
 # ---------------------------------------------------------------------------
-
+import analysis as A
+import plots as P
 
 STEM = "iov.log_2025_11_04"
 print(f"Loading envelope for {STEM}...")
